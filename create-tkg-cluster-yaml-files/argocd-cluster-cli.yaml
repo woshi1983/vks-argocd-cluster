@@ -1,0 +1,62 @@
+apiVersion: cluster.x-k8s.io/v1beta1
+kind: Cluster
+metadata:
+  name: argocd-cluster-cli
+  namespace: carbon
+spec:
+  clusterNetwork:
+    pods:
+      cidrBlocks:
+        - 10.100.0.0/16
+    services:
+      cidrBlocks:
+        - 10.200.0.0/16
+    serviceDomain: cluster.local
+  topology:
+    class: builtin-generic-v3.3.0
+    version: v1.33.1---vmware.1-fips-vkr.2
+    variables:
+      - name: vsphereOptions
+        value:
+          persistentVolumes:
+            defaultStorageClass: vks-storage-policy
+      - name: kubernetes
+        value:
+          certificateRotation:
+            enabled: true
+            renewalDaysBeforeExpiry: 90
+      - name: vmClass
+        value: k8s-master
+      - name: storageClass
+        value: vks-storage-policy
+    controlPlane:
+      replicas: 1
+      metadata:
+        annotations:
+          run.tanzu.vmware.com/resolve-os-image: os-name=photon, content-library=cl-33eefca79d81100a8
+      variables:
+        overrides:
+          - name: volumes
+            value:
+              - name: control-plane-vol
+                mountPath: /var/lib/containerd
+                storageClass: vks-storage-policy
+                capacity: 25Gi
+    workers:
+      machineDeployments:
+        - class: node-pool
+          name: argocd-cluster-cli-np-01
+          replicas: 1
+          metadata:
+            annotations:
+              run.tanzu.vmware.com/resolve-os-image: os-name=photon, content-library=cl-33eefca79d81100a8
+          variables:
+            overrides:
+              - name: vmClass
+                value: k8s-worker
+              - name: volumes
+                value:
+                  - name: worker-node-np-01
+                    mountPath: /var/lib/containerd
+                    storageClass: vks-storage-policy
+                    capacity: 25Gi
